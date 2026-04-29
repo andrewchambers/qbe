@@ -390,6 +390,7 @@ struct Lnk {
 	char export;
 	char thread;
 	char common;
+	char weak;
 	char align;
 	char *sec;
 	char *secf;
@@ -433,6 +434,7 @@ struct Typ {
 			Fl,
 			Fs,
 			Fd,
+			Fx,
 			FPad,
 			FTyp,
 		} type;
@@ -444,6 +446,8 @@ struct Dat {
 	enum {
 		DStart,
 		DEnd,
+		DWeak,
+		DAlias,
 		DB,
 		DH,
 		DW,

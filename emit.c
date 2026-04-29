@@ -47,7 +47,9 @@ emitlnk(char *n, Lnk *l, int s, FILE *f)
 	fputc('\n', f);
 	if (l->align)
 		fprintf(f, ".balign %d\n", l->align);
-	if (l->export)
+	if (l->weak)
+		fprintf(f, ".weak %s%s\n", pfx, n);
+	else if (l->export)
 		fprintf(f, ".globl %s%s\n", pfx, n);
 	fprintf(f, "%s%s%s:\n", pfx, n, sfx);
 }
@@ -74,6 +76,23 @@ emitdat(Dat *d, FILE *f)
 	char *p;
 
 	switch (d->type) {
+	case DWeak:
+		p = d->name[0] == '"' ? "" : T.assym;
+		fprintf(f, ".weak %s%s\n", p, d->name);
+		break;
+	case DAlias:
+		if (T.apple || T.windows)
+			die("aliases are only supported for ELF targets");
+		p = d->name[0] == '"' ? "" : T.assym;
+		if (d->lnk->weak)
+			fprintf(f, ".weak %s%s\n", p, d->name);
+		else if (d->lnk->export)
+			fprintf(f, ".globl %s%s\n", p, d->name);
+		fprintf(f, ".set %s%s, %s%s\n",
+			p, d->name,
+			d->u.ref.name[0] == '"' ? "" : T.assym,
+			d->u.ref.name);
+		break;
 	case DStart:
 		zero = 0;
 		break;

@@ -427,6 +427,22 @@ spill(Fn *fn)
 				i = dopm(b, i, v);
 				continue;
 			}
+			if (i->op == Ocall && rtype(i->arg[1]) == RCall
+			&& (i+1 == &b->ins[b->nins] || !regcpy(i+1))) {
+				bscopy(u, v);
+				for (t=Tmp0; bsiter(v, &t); t++) {
+					slot(t);
+					bsclr(v, t);
+				}
+				v->t[0] &= ~T.retregs(i->arg[1], 0);
+				for (n=0, r=0; T.rsave[n]>=0; n++)
+					r |= BIT(T.rsave[n]);
+				v->t[0] |= T.argregs(i->arg[1], 0);
+				sethint(v, r);
+				reloads(u, v);
+				emiti(*i);
+				continue;
+			}
 			bszero(w);
 			if (!req(i->to, R)) {
 				assert(rtype(i->to) == RTmp);

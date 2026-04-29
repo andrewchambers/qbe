@@ -1,0 +1,30 @@
+type :ld = align 16 { x }
+type :sld = { :ld }
+
+export function :ld $idld(:ld %x) {
+@start
+	ret %x
+}
+
+export function :sld $idsld(:sld %x) {
+@start
+	ret %x
+}
+
+# >>> driver
+# #include <stdio.h>
+# struct sld { long double x; };
+# extern long double idld(long double);
+# extern struct sld idsld(struct sld);
+# int main(void) {
+# 	struct sld s = { 3.0L };
+# 	long double x = idld(2.0L);
+# 	struct sld y = idsld(s);
+# 	printf("%.0Lf %.0Lf\n", x, y.x);
+# 	return x == 2.0L && y.x == 3.0L ? 0 : 1;
+# }
+# <<<
+
+# >>> output
+# 2 3
+# <<<

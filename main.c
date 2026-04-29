@@ -44,7 +44,7 @@ data(Dat *d)
 	if (dbg)
 		return;
 	emitdat(d, outf);
-	if (d->type == DEnd) {
+	if (d->type == DEnd || d->type == DWeak || d->type == DAlias) {
 		fputs("/* end data */\n\n", outf);
 		freeall();
 	}

@@ -122,6 +122,8 @@ static struct {
 	{ Oxcmp,    Kd, "ucomisd %D0, %D1" },
 	{ Oxcmp,    Ki, "cmp%k %0, %1" },
 	{ Oxtest,   Ki, "test%k %0, %1" },
+	{ Ox87ld,   Ka, "fldt %M0" },
+	{ Ox87st,   Ka, "fstpt %M0" },
 #define X(c, s, _) \
 	{ Oflag+c,  Ki, "set" s " %B=\n\tmovzb%k %B=, %=" },
 	CMP(X)

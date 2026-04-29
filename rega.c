@@ -103,7 +103,7 @@ radd(RMap *m, int t, int r)
 static Ref
 ralloctry(RMap *m, int t, int try)
 {
-	bits regs;
+	bits regs, avoid;
 	int h, r, r0, r1;
 
 	if (t < Tmp0) {
@@ -115,14 +115,18 @@ ralloctry(RMap *m, int t, int try)
 		assert(r != -1);
 		return TMP(r);
 	}
+	avoid = tmp[phicls(t, tmp)].hint.m;
 	r = tmp[t].visit;
+	if (r != -1 && (BIT(r) & avoid))
+		r = -1;
 	if (r == -1 || bshas(m->b, r))
 		r = *hint(t);
+	if (r != -1 && (BIT(r) & avoid))
+		r = -1;
 	if (r == -1 || bshas(m->b, r)) {
 		if (try)
 			return R;
-		regs = tmp[phicls(t, tmp)].hint.m;
-		regs |= m->b->t[0];
+		regs = avoid | m->b->t[0];
 		if (KBASE(tmp[t].cls) == 0) {
 			r0 = T.gpr0;
 			r1 = r0 + T.ngpr;
@@ -371,9 +375,15 @@ doblk(Blk *b, RMap *cur)
 		switch (i->op) {
 		case Ocall:
 			rs = T.argregs(i->arg[1], 0) | T.rglob;
+			for (r=0; T.rsave[r]>=0; r++) {
+				t = T.rsave[r];
+				if (!(BIT(t) & rs))
+					rfree(cur, t);
+			}
 			for (r=0; T.rsave[r]>=0; r++)
-				if (!(BIT(T.rsave[r]) & rs))
-					rfree(cur, T.rsave[r]);
+				if ((BIT(T.rsave[r]) & rs)
+				&& rfind(cur, T.rsave[r]) == -1)
+					move(T.rsave[r], R, cur);
 			break;
 		case Ocopy:
 			if (regcpy(i)) {
@@ -424,6 +434,7 @@ doblk(Blk *b, RMap *cur)
 		 * temporary if rf is available */
 		if (rf != -1 && (t = cur->w[rf]) != 0)
 		if (!bshas(cur->b, rf) && *hint(t) == rf
+		&& !(BIT(rf) & tmp[phicls(t, tmp)].hint.m)
 		&& (rt = rfree(cur, t)) != -1) {
 			tmp[t].visit = -1;
 			ralloc(cur, t);

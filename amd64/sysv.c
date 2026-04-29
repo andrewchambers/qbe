@@ -6,6 +6,7 @@ typedef struct RAlloc RAlloc;
 struct AClass {
 	Typ *type;
 	int inmem;
+	int isldbl;
 	int align;
 	uint size;
 	int cls[2];
@@ -39,6 +40,10 @@ classify(AClass *a, Typ *t, uint s)
 			case Fd:
 				if (*cls == Kx)
 					*cls = Kd;
+				s += f->len;
+				break;
+			case Fx:
+				a->isldbl = 1;
 				s += f->len;
 				break;
 			case Fb:
@@ -76,6 +81,7 @@ typclass(AClass *a, Typ *t)
 	a->type = t;
 	a->size = sz;
 	a->align = t->align;
+	a->isldbl = 0;
 
 	if (t->isdark || sz > 16 || sz == 0) {
 		/* large or unaligned structures are
@@ -89,6 +95,8 @@ typclass(AClass *a, Typ *t)
 	a->cls[1] = Kx;
 	a->inmem = 0;
 	classify(a, t, 0);
+	if (a->isldbl && (t->size != 16 || a->cls[0] != Kx || a->cls[1] != Kx))
+		a->inmem = 1;
 }
 
 static int
@@ -124,7 +132,10 @@ selret(Blk *b, Fn *fn)
 
 	if (j == Jretc) {
 		typclass(&aret, &typ[fn->retty]);
-		if (aret.inmem) {
+		if (aret.isldbl && !aret.inmem) {
+			emit(Ox87ld, 0, R, r0, R);
+			ca = 0;
+		} else if (aret.inmem) {
 			assert(rtype(fn->retr) == RTmp);
 			emit(Ocopy, Kl, TMP(RAX), fn->retr, R);
 			emit(Oblit1, 0, R, INT(aret.type->size), R);
@@ -186,6 +197,8 @@ argsclass(Ins *i0, Ins *i1, AClass *ac, int op, AClass *aret, Ref *env)
 		case Oargc:
 			n = i->arg[0].val;
 			typclass(a, &typ[n]);
+			if (a->isldbl)
+				a->inmem = 1;
 			if (a->inmem)
 				continue;
 			ni = ns = 0;
@@ -334,7 +347,10 @@ selcall(Fn *fn, Ins *i0, Ins *i1, RAlloc **rap)
 	}
 
 	if (!req(i1->arg[1], R)) {
-		if (aret.inmem) {
+		if (aret.isldbl && !aret.inmem) {
+			emit(Ox87st, 0, R, i1->to, R);
+			r1 = i1->to;
+		} else if (aret.inmem) {
 			/* get the return location from eax
 			 * it saves one callee-save reg */
 			r1 = newtmp("abi", Kl, fn);

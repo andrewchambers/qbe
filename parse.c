@@ -56,16 +56,19 @@ enum Token {
 	Tret,
 	Thlt,
 	Texport,
+	Tweak,
 	Tthread,
 	Tcommon,
 	Tfunc,
 	Ttype,
 	Tdata,
+	Talias,
 	Tsection,
 	Talign,
 	Tdbgfile,
 	Tl,
 	Tw,
+	Tx,
 	Tsh,
 	Tuh,
 	Th,
@@ -115,11 +118,13 @@ static char *kwmap[Ntok] = {
 	[Tret] = "ret",
 	[Thlt] = "hlt",
 	[Texport] = "export",
+	[Tweak] = "weak",
 	[Tthread] = "thread",
 	[Tcommon] = "common",
 	[Tfunc] = "function",
 	[Ttype] = "type",
 	[Tdata] = "data",
+	[Talias] = "alias",
 	[Tsection] = "section",
 	[Talign] = "align",
 	[Tdbgfile] = "dbgfile",
@@ -130,6 +135,7 @@ static char *kwmap[Ntok] = {
 	[Tb] = "b",
 	[Th] = "h",
 	[Tw] = "w",
+	[Tx] = "x",
 	[Tl] = "l",
 	[Ts] = "s",
 	[Td] = "d",
@@ -968,6 +974,7 @@ parsefields(Field *fld, Typ *ty, int t)
 		switch (t) {
 		default: err("invalid type member specifier");
 		case Td: type = Fd; s = 8; a = 3; break;
+		case Tx: type = Fx; s = 16; a = 4; break;
 		case Tl: type = Fl; s = 8; a = 3; break;
 		case Ts: type = Fs; s = 4; a = 2; break;
 		case Tw: type = Fw; s = 4; a = 2; break;
@@ -1170,6 +1177,45 @@ Done:
 	cb(&d);
 }
 
+static void
+parseweak(void cb(Dat *), Lnk *lnk)
+{
+	Dat d;
+
+	if (lnk->export || lnk->thread || lnk->common || lnk->sec)
+		err("invalid linkage for weak declaration");
+	if (nextnl() != Tglo)
+		err("weak declaration expects symbol");
+	d = (Dat){0};
+	d.type = DWeak;
+	d.name = tokval.str;
+	d.lnk = lnk;
+	cb(&d);
+}
+
+static void
+parsealias(void cb(Dat *), Lnk *lnk)
+{
+	char name[NString] = {0};
+	char target[NString] = {0};
+	Dat d;
+
+	if (lnk->thread || lnk->common || lnk->sec)
+		err("invalid linkage for alias");
+	if (nextnl() != Tglo)
+		err("alias expects new symbol");
+	strncpy(name, tokval.str, NString-1);
+	if (nextnl() != Teq || nextnl() != Tglo)
+		err("alias expects $new = $old");
+	strncpy(target, tokval.str, NString-1);
+	d = (Dat){0};
+	d.type = DAlias;
+	d.name = name;
+	d.lnk = lnk;
+	d.u.ref.name = target;
+	cb(&d);
+}
+
 static int
 parselnk(Lnk *lnk)
 {
@@ -1179,6 +1225,11 @@ parselnk(Lnk *lnk)
 		switch ((t=nextnl())) {
 		case Texport:
 			lnk->export = 1;
+			break;
+		case Tweak:
+			if (peek() == Tglo)
+				return Tweak;
+			lnk->weak = 1;
 			break;
 		case Tthread:
 			lnk->thread = 1;
@@ -1200,8 +1251,10 @@ parselnk(Lnk *lnk)
 		default:
 			if (t == Tfunc && lnk->thread)
 				err("only data may have thread linkage");
-			if (haslnk && t != Tdata && t != Tfunc)
-				err("only data and function have linkage");
+			if (t == Talias && lnk->thread)
+				err("alias cannot have thread linkage");
+			if (haslnk && t != Tdata && t != Tfunc && t != Talias)
+				err("only data, function, and alias have linkage");
 			return t;
 		}
 }
@@ -1234,6 +1287,12 @@ parse(FILE *f, char *path, void dbgfile(char *), void data(Dat *), void func(Fn 
 			break;
 		case Tdata:
 			parsedat(data, &lnk);
+			break;
+		case Tweak:
+			parseweak(data, &lnk);
+			break;
+		case Talias:
+			parsealias(data, &lnk);
 			break;
 		case Ttype:
 			parsetyp();

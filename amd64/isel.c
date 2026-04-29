@@ -419,6 +419,10 @@ sel(Ins i, Num *tn, Fn *fn)
 		seladdr(&i.arg[0], tn, fn);
 		goto Emit;
 	case Odbgloc:
+	case Ox87ld:
+	case Ox87st:
+		seladdr(&i.arg[0], tn, fn);
+		goto Emit;
 	case Ocall:
 	case Osalloc:
 	case Ocopy:
